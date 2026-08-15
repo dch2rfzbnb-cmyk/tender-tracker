@@ -1,0 +1,31 @@
+# окружение и секреты
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+
+# инструменты
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# IDE и ОС
+.idea/
+.vscode/
+.DS_Store
+
+# локальные артефакты
+*.log
+docs/EXPLAIN.local.md

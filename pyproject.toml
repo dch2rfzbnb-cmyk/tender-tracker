@@ -1,0 +1,109 @@
+[project]
+name = "tender-tracker"
+version = "1.0.0"
+description = "Микросервис трекинга статусов тендеров: FastAPI + PostgreSQL + Redis"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+authors = [{ name = "Kirill" }]
+
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "psycopg[binary]>=3.2",
+    "alembic>=1.14",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "redis>=5.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-cov>=6.0",
+    "httpx>=0.28",
+    "black>=24.10",
+    "ruff>=0.8",
+    "flake8>=7.1",
+    "mypy>=1.13",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+# ---------------------------------------------------------------------
+# Форматирование и линтинг
+# ---------------------------------------------------------------------
+
+[tool.black]
+line-length = 90
+target-version = ["py311"]
+
+[tool.ruff]
+line-length = 90
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle
+    "F",    # pyflakes
+    "I",    # isort
+    "B",    # flake8-bugbear
+    "UP",   # pyupgrade
+    "SIM",  # flake8-simplify
+    "C4",   # comprehensions
+    "ASYNC",
+]
+ignore = [
+    "E501",  # длину строк контролирует black
+    "B008",  # Depends() в аргументах — идиома FastAPI
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101"]
+
+[tool.mypy]
+python_version = "3.11"
+plugins = []
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+disallow_untyped_defs = false
+
+# ---------------------------------------------------------------------
+# Тесты
+# ---------------------------------------------------------------------
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+markers = [
+    "integration: требует поднятого PostgreSQL",
+]
+
+# ---------------------------------------------------------------------
+# Покрытие
+# ---------------------------------------------------------------------
+
+[tool.coverage.run]
+source = ["app"]
+# SQLAlchemy в асинхронном режиме переключает контексты через greenlet;
+# без этой настройки coverage теряет кадры после переключения и рисует
+# сервисному слою фантастические 40 % при полностью покрытых тестах.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+exclude_also = [
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "pragma: no cover",
+]
