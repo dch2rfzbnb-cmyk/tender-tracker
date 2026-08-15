@@ -5,7 +5,8 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from typing import Annotated
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Depends, Header, HTTPException, Query, Request
+from fastapi import status as http_status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings, get_settings
@@ -44,7 +45,13 @@ async def get_actor(
         ),
     ],
 ) -> str:
-    return x_actor.strip()
+    stripped = x_actor.strip()
+    if not stripped:
+        raise HTTPException(
+            status_code=http_status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="X-Actor не может состоять только из пробелов",
+        )
+    return stripped
 
 
 def get_cache(request: Request) -> AnalyticsCache:

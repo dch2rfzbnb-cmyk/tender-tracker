@@ -169,7 +169,11 @@ class TenderService:
 
         if target is TenderStatus.WON:
             winner_id = payload.winner_contractor_id
-            assert winner_id is not None  # гарантировано схемой запроса
+            if winner_id is None:  # pragma: no cover — гарантировано model_validator схемы
+                raise ConflictError(
+                    "winner_contractor_id обязателен при переходе в 'won'",
+                    details={"to_status": "won"},
+                )
             if not await self.repo.contractor_exists(winner_id):
                 raise NotFoundError(
                     f"Исполнитель id={winner_id} не найден",

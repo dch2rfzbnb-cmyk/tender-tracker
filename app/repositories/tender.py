@@ -64,8 +64,8 @@ class TenderRepository:
         if customer_company_id is not None:
             stmt = stmt.where(Tender.customer_company_id == customer_company_id)
         if search:
-            # ILIKE обслуживается GIN-индексом ix_companies_name_trgm
-            # для заказчика и обычным поиском по заголовку тендера.
+            # Поиск по заголовку обслуживается ix_tenders_title_trgm (GIN trigram),
+            # что позволяет ILIKE '%...%' работать через Index Scan.
             stmt = stmt.where(Tender.title.ilike(f"%{search}%"))
         return stmt
 

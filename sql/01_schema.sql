@@ -176,6 +176,11 @@ CREATE INDEX ix_tenders_won_closed
 CREATE INDEX ix_tenders_winner ON tenders (winner_contractor_id)
     WHERE winner_contractor_id IS NOT NULL;
 
+-- Полнотекстовый поиск по названию тендера.
+-- Без этого индекса ILIKE '%...%' вырождается в seq scan по всей таблице.
+-- pg_trgm уже загружен в начале файла.
+CREATE INDEX ix_tenders_title_trgm ON tenders USING gin (title gin_trgm_ops);
+
 
 -- ---------------------------------------------------------------------
 -- 4. Лоты — предмет закупки внутри тендера.
