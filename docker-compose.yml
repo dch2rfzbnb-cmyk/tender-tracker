@@ -1,0 +1,108 @@
+# =====================================================================
+#  Локальный стек: приложение + PostgreSQL + Redis (задание 9).
+#
+#  Ключевые решения:
+#   * healthcheck у каждой инфраструктурной службы, а depends_on —
+#     с condition: service_healthy. Без этого приложение стартует раньше
+#     готовности БД и падает на первом же запросе;
+#   * миграции выполняет отдельная одноразовая служба migrator,
+#     а не entrypoint приложения. При нескольких репликах приложения
+#     миграции из entrypoint запустились бы параллельно и подрались
+#     за блокировки;
+#   * пароли берутся из .env (см. .env.example) и не лежат в репозитории.
+# =====================================================================
+
+name: tender-tracker
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-tender}:${POSTGRES_PASSWORD:-tender}@postgres:5432/${POSTGRES_DB:-tender}
+  REDIS_URL: redis://redis:6379/0
+  ENVIRONMENT: ${ENVIRONMENT:-local}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tender}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tender}
+      POSTGRES_DB: ${POSTGRES_DB:-tender}
+      # Ускоряет initdb и не влияет на прод-настройки.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-tender} -d ${POSTGRES_DB:-tender}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrator:
+    build:
+      context: .
+      target: runtime
+    environment:
+      <<: *app-env
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runtime
+    environment:
+      <<: *app-env
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Наполнение демо-данными. Не поднимается по умолчанию:
+  #   docker compose --profile seed run --rm seed
+  seed:
+    image: postgres:16-alpine
+    profiles: ["seed"]
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-tender}
+    volumes:
+      - ./sql:/sql:ro
+    entrypoint:
+      - psql
+      - -v
+      - ON_ERROR_STOP=1
+      - -h
+      - postgres
+      - -U
+      - ${POSTGRES_USER:-tender}
+      - -d
+      - ${POSTGRES_DB:-tender}
+      - -f
+      - /sql/02_seed.sql
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
